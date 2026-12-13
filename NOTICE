@@ -1,0 +1,20 @@
+# NOTICE
+
+本仓库包含以下第三方组件：
+
+## bin/sqlite3
+
+- SQLite 3.40.0，静态链接 aarch64 构建
+- 来源：https://github.com/rojenzaman/sqlite3-magisk-module
+- SQLite 本身为 Public Domain（https://sqlite.org/copyright.html）
+
+## META-INF/com/google/android/update-binary
+
+- Magisk 模块安装器标准脚本，来自 Magisk 官方模板
+- 来源：https://github.com/topjohnwu/Magisk
+
+## 逆向分析引用
+
+`docs/root-cause.md` 中引用的代码片段来自设备上的
+`com.miui.securitycenter` 与 `com.miui.powerkeeper`（小米专有软件），
+仅用于说明问题成因，不在本仓库的许可范围内。

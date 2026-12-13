@@ -1,0 +1,18 @@
+# 构建产物
+dist/
+build/
+*.class
+*.zip
+
+# 运行时生成（模块安装后才会有）
+webroot/icons/
+config/list.orig
+config/unlock.list
+config/policy.list
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/

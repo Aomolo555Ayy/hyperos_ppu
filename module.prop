@@ -1,0 +1,6 @@
+id=hyperos_ppu
+name=HyperOS 省电策略解锁
+version=v1.0.0
+versionCode=1
+author=YG
+description=解开 HyperOS 4 部分系统应用「应用信息 → 省电策略」整页空白的问题，让省电策略选项重新出现并可自由设置。原理：这些应用被写进了 PowerKeeper 的 user_de_configured_apps 名单，Settings 端 PowerDetailActivity 命中名单后直接隐藏整块 UI。模块通过 PowerKeeper 官方 ContentProvider 维护该名单，并提供 WebUI 选择要解锁的应用与直接设置省电策略。

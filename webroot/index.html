@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>省电策略解锁</title>
+<style>
+:root{
+  --bg:#f5f6f8; --card:#ffffff; --fg:#131417; --sub:#7a7f8a;
+  --line:#e9ebef; --accent:#3482ff; --ok:#1fa971; --warn:#e0a30b;
+  --radius:16px;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#101114; --card:#1a1c20; --fg:#eef0f4; --sub:#8d939e;
+         --line:#272a30; --accent:#5a9bff; --ok:#2fbd85; --warn:#e8b53c; }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans SC",sans-serif;
+  font-size:15px;line-height:1.45}
+body{padding-bottom:calc(132px + env(safe-area-inset-bottom))}
+
+header{padding:calc(14px + env(safe-area-inset-top)) 16px 6px}
+h1{font-size:20px;margin:0 0 3px;letter-spacing:.2px}
+.rom{font-size:12px;color:var(--sub)}
+
+.stats{display:flex;gap:8px;padding:10px 16px 2px}
+.stat{flex:1;background:var(--card);border-radius:12px;padding:9px 12px;border:1px solid var(--line)}
+.stat .v{font-size:18px;font-weight:600}
+.stat .k{font-size:11px;color:var(--sub);margin-top:1px}
+
+.toolbar{display:flex;gap:8px;padding:10px 16px;overflow:hidden}
+.search{flex:1 1 auto;min-width:0;display:flex;align-items:center;background:var(--card);
+  border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+.search input{flex:1;min-width:0;border:0;background:transparent;color:var(--fg);font-size:14px;outline:none}
+.chip{flex:0 0 auto;background:var(--card);border:1px solid var(--line);color:var(--fg);
+  border-radius:12px;padding:9px 12px;font-size:13px;white-space:nowrap;cursor:pointer}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+
+.list{padding:0 16px}
+.row{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);
+  border-radius:var(--radius);padding:10px 12px;margin-bottom:8px}
+.ico{width:46px;height:46px;flex:0 0 46px;border-radius:13px;overflow:hidden;position:relative;
+  display:flex;align-items:center;justify-content:center;background:#dfe3ea}
+@media (prefers-color-scheme:dark){ .ico{background:#2b2f36} }
+.ico img{position:relative;z-index:2;width:100%;height:100%;object-fit:contain;display:block}
+.ico.has-img{background:transparent}
+.ico.has-img img{border-radius:13px}
+.ico .ph{position:absolute;z-index:1;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:18px;font-weight:700;color:#fff;letter-spacing:0}
+.row .meta{flex:1;min-width:0}
+.row .name{font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .pkg{font-size:11.5px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-family:ui-monospace,Menlo,Consolas,monospace;margin-top:2px}
+.row .ctl{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:0 0 auto}
+select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:9px;
+  padding:4px 6px;font-size:11.5px;outline:none;max-width:104px}
+.sw{position:relative;width:42px;height:25px;flex:0 0 auto}
+.sw input{opacity:0;width:0;height:0;position:absolute}
+.sw span{position:absolute;inset:0;background:#c9ccd3;border-radius:13px;transition:.16s;cursor:pointer}
+.sw span:before{content:"";position:absolute;width:19px;height:19px;left:3px;top:3px;background:#fff;
+  border-radius:50%;transition:.16s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.sw input:checked + span{background:var(--accent)}
+.sw input:checked + span:before{transform:translateX(17px)}
+@media (prefers-color-scheme:dark){ .sw span{background:#3a3e46} }
+
+footer{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(12px + env(safe-area-inset-bottom));
+  background:var(--bg);border-top:1px solid var(--line);display:flex;gap:8px;z-index:5}
+.btn{flex:1;border:0;border-radius:13px;padding:13px;font-size:15px;font-weight:600;cursor:pointer}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.ghost{background:var(--card);color:var(--fg);border:1px solid var(--line);font-weight:500}
+.btn:disabled{opacity:.55}
+
+#toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(8px);
+  background:rgba(0,0,0,.84);color:#fff;padding:9px 16px;border-radius:11px;font-size:13px;
+  opacity:0;pointer-events:none;transition:.18s;max-width:86vw;text-align:center;z-index:9}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.empty{padding:36px 16px;text-align:center;color:var(--sub);font-size:13px}
+.loading{padding:26px;text-align:center;color:var(--sub);font-size:13px}
+.sentinel{height:1px}
+</style>
+</head>
+<body>
+<header>
+  <h1>省电策略解锁</h1>
+  <div class="rom" id="rom">读取中…</div>
+</header>
+
+<div class="stats">
+  <div class="stat"><div class="v" id="s-blank">–</div><div class="k">白屏应用</div></div>
+  <div class="stat"><div class="v" id="s-open">–</div><div class="k">已解锁</div></div>
+</div>
+
+<div class="toolbar">
+  <div class="search"><input id="q" placeholder="搜索应用 / 包名" autocomplete="off"></div>
+  <div class="chip on" id="f-blank">白屏</div>
+  <div class="chip" id="f-open">已解锁</div>
+</div>
+
+<div class="list" id="list"><div class="loading">加载中…</div></div>
+<div class="sentinel" id="sentinel"></div>
+
+<footer>
+  <button class="btn ghost" id="btn-restore">恢复默认</button>
+  <button class="btn primary" id="btn-apply">应用</button>
+</footer>
+
+<div id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+
+var MOD = "/data/adb/modules/hyperos_ppu";
+var PPU = MOD + "/bin/ppu.sh";
+var CFG = MOD + "/config";
+var ICONS = "icons/";
+
+var APPS = [];        // 白屏应用
+var OPENED = [];      // 已解锁
+var META = {};        // pkg -> {n: name, i: hasIcon}
+var SEL = {};         // pkg -> true  (当前视图中被勾选要解锁的)
+var FILTER = "blank";
+var QUERY = "";
+var RENDERED = 0;
+var BATCH = 40;
+var VIEW = [];        // 当前过滤后的数组
+
+/* ---------- Shell 桥 ---------- */
+function sh(cmd){
+  return new Promise(function(resolve){
+    function done(errno, stdout, stderr){
+      resolve({ errno: (errno==null?0:errno), stdout: stdout||"", stderr: stderr||"" });
+    }
+    try{
+      if (window.ksu && typeof ksu.exec === "function"){
+        var r = ksu.exec(cmd, "{}", function(e,o,x){ done(e,o,x); });
+        if (r && typeof r.then === "function"){
+          r.then(function(out){ done(0,out,""); }).catch(function(e){ done(-1,"",String(e)); });
+        }
+        return;
+      }
+      if (window.ap && typeof ap.exec === "function"){
+        ap.exec(cmd, function(e,o,x){ done(e,o,x); }); return;
+      }
+    }catch(e){ done(-1,"",String(e)); return; }
+    done(-1,"","no webui bridge");
+  });
+}
+
+function toast(msg, ms){
+  var el = document.getElementById("toast");
+  el.textContent = msg; el.classList.add("show");
+  clearTimeout(toast._t); toast._t = setTimeout(function(){ el.classList.remove("show"); }, ms||2000);
+}
+function el(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/[&<>"]/g, function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
+
+var MODE_TEXT = { "noRestrict":"无限制", "miuiAuto":"智能限制", "noBg":"禁止后台", "restrictBg":"后台限时" };
+
+/* 由包名生成稳定的底色（图标缺失时的占位） */
+var PALETTE = ["#5B8DEF","#7C6CE0","#E0669B","#E0805B","#C9A227","#3FAE7A",
+               "#2FA8B8","#8A6FBF","#D4695E","#4E9A5F","#B76BD6","#5E7FDA"];
+function colorOf(pkg){
+  var h = 0;
+  for (var i = 0; i < pkg.length; i++) h = (h*31 + pkg.charCodeAt(i)) & 0x7fffffff;
+  return PALETTE[h % PALETTE.length];
+}
+function initialOf(pkg, name){
+  var src = (name && name !== pkg) ? name : (pkg.split(".").pop() || pkg);
+  var m = src.match(/[A-Za-z\u4e00-\u9fa5]/);
+  return m ? m[0].toUpperCase() : "?";
+}
+function nameOf(pkg){
+  var m = META[pkg];
+  if (m && m.n) return m.n;
+  return pkg;
+}
+
+/* ---------- 加载 ---------- */
+async function loadAll(){
+  var t0 = Date.now();
+  // list 与 meta 并行
+  var res = await Promise.all([
+    sh("sh " + PPU + " list"),
+    sh("cat " + MOD + "/webroot/" + ICONS + "meta.json 2>/dev/null")
+  ]);
+  var ls = res[0], ms = res[1];
+
+  if (ms.stdout && ms.stdout.charAt(0) === "{"){
+    try{ META = JSON.parse(ms.stdout); }catch(e){ META = {}; }
+  }else{
+    // 首次打开：图标缓存还没生成，后台补一次
+    META = {};
+    toast("首次生成应用图标…", 6000);
+    sh("sh " + PPU + " icons").then(async function(){
+      var m2 = await sh("cat " + MOD + "/webroot/icons/meta.json 2>/dev/null");
+      if (m2.stdout && m2.stdout.charAt(0) === "{"){
+        try{ META = JSON.parse(m2.stdout); }catch(e){ return; }
+        computeView();
+        toast("图标已就绪");
+      }
+    });
+  }
+
+  var d = null;
+  try{ d = JSON.parse(ls.stdout.trim()); }catch(e){}
+  if (!d || !d.ok){
+    el("list").innerHTML = '<div class="empty">读取失败：' + esc((ls.stderr||ls.stdout||"未知错误")).slice(0,120) + '</div>';
+    return;
+  }
+  APPS = d.apps || [];
+  OPENED = d.unlocked || [];
+  el("rom").textContent = (d.rom||"") + " · " + (d.inc||"");
+  el("s-blank").textContent = APPS.length;
+  el("s-open").textContent = OPENED.length;
+  SEL = {};
+  computeView();
+  console.log("load " + (Date.now()-t0) + "ms");
+}
+
+/* ---------- 视图 ---------- */
+function computeView(){
+  var base = (FILTER === "blank") ? APPS : OPENED;
+  if (!QUERY){
+    VIEW = base;
+  }else{
+    VIEW = base.filter(function(a){
+      var nm = nameOf(a.pkg).toLowerCase();
+      return a.pkg.toLowerCase().indexOf(QUERY) >= 0 || nm.indexOf(QUERY) >= 0;
+    });
+  }
+  VIEW.sort(function(a, b){
+    var ia = (META[a.pkg] && META[a.pkg].i) ? 0 : 1;
+    var ib = (META[b.pkg] && META[b.pkg].i) ? 0 : 1;
+    if (ia !== ib) return ia - ib;
+    return String(nameOf(a.pkg)).localeCompare(String(nameOf(b.pkg)));
+  });
+  RENDERED = 0;
+  el("list").innerHTML = "";
+  renderMore();
+  window.scrollTo(0, 0);
+}
+
+function rowHtml(a, checked){
+  var pkg = a.pkg;
+  var name = nameOf(pkg);
+  var m = META[pkg];
+  var hasIcon = m && m.i;
+  var ph = hasIcon ? "" :
+      '<div class="ph" style="background:' + colorOf(pkg) + '">' + esc(initialOf(pkg, name)) + '</div>';
+  var img = hasIcon
+    ? '<img loading="lazy" data-pkg="' + esc(pkg) + '" src="' + ICONS + encodeURIComponent(pkg) + '.png" alt="">'
+    : "";
+  var sel = '<select data-pkg="' + esc(pkg) + '">';
+  var opts = FILTER === "blank"
+      ? [["", "策略…"], ["noRestrict","无限制"], ["miuiAuto","智能限制"], ["noBg","禁止后台"], ["restrictBg","后台限时"]]
+      : [["", "策略…"], ["noRestrict","无限制"], ["miuiAuto","智能限制"], ["noBg","禁止后台"], ["restrictBg","后台限时"]];
+  opts.forEach(function(o){
+    sel += '<option value="' + o[0] + '"' + (a.policy === o[0] ? " selected" : "") + '>' + o[1] + '</option>';
+  });
+  sel += "</select>";
+
+  return '<div class="row">'
+       +   '<div class="ico' + (hasIcon ? ' has-img' : '') + '">' + ph + img + '</div>'
+       +   '<div class="meta">'
+       +     '<div class="name">' + esc(name) + '</div>'
+       +     '<div class="pkg">' + esc(pkg) + '</div>'
+       +   '</div>'
+       +   '<div class="ctl">' + sel
+       +     '<label class="sw"><input type="checkbox" data-sw="' + esc(pkg) + '"' + checked + '><span></span></label>'
+       +   '</div>'
+       + '</div>';
+}
+
+function renderMore(){
+  var frag = document.createElement("div");
+  var end = Math.min(RENDERED + BATCH, VIEW.length);
+  var html = "";
+  for (var i = RENDERED; i < end; i++){
+    html += rowHtml(VIEW[i], SEL[VIEW[i].pkg] ? " checked" : "");
+  }
+  frag.innerHTML = html;
+  while (frag.firstChild) el("list").appendChild(frag.firstChild);
+  RENDERED = end;
+  if (RENDERED >= VIEW.length && VIEW.length === 0){
+    el("list").innerHTML = '<div class="empty">没有匹配的应用</div>';
+  }
+}
+
+/* 无限滚动 */
+function onScroll(){
+  if (RENDERED >= VIEW.length) return;
+  var doc = document.documentElement;
+  if (doc.scrollTop + window.innerHeight > doc.scrollHeight - 400) renderMore();
+}
+window.addEventListener("scroll", onScroll, { passive: true });
+
+/* 图标加载失败时回退成字母块（图片 error 不冒泡，用捕获） */
+el("list").addEventListener("error", function(ev){
+  var t = ev.target;
+  if (!t || t.tagName !== "IMG") return;
+  var box = t.parentNode;
+  var pkg = t.getAttribute("data-pkg") || "";
+  box.classList.remove("has-img");
+  t.remove();
+  var d = document.createElement("div");
+  d.className = "ph";
+  d.style.background = colorOf(pkg);
+  d.textContent = initialOf(pkg, nameOf(pkg));
+  box.appendChild(d);
+}, true);
+
+/* 事件委托 */
+el("list").addEventListener("change", function(ev){
+  var t = ev.target;
+  if (t.hasAttribute && t.hasAttribute("data-sw")){
+    var p = t.getAttribute("data-sw");
+    if (t.checked) SEL[p] = true; else delete SEL[p];
+    return;
+  }
+  if (t.tagName === "SELECT" && t.hasAttribute("data-pkg")){
+    var pkg = t.getAttribute("data-pkg"), mode = t.value;
+    if (!mode) return;
+    toast("设置 " + nameOf(pkg) + " → " + (MODE_TEXT[mode]||mode) + "…");
+    sh("sh " + PPU + " set " + pkg + " " + mode).then(function(r){
+      var ok = /set /.test(r.stdout);
+      toast(ok ? ("已设为 " + (MODE_TEXT[mode]||mode)) : ("设置失败：" + ((r.stdout||r.stderr)+"").slice(0,60)), 2200);
+    });
+  }
+});
+
+/* ---------- 操作 ---------- */
+async function apply(){
+  var btn = el("btn-apply");
+  btn.disabled = true; btn.textContent = "应用中…";
+  var list = Object.keys(SEL).filter(function(k){ return SEL[k]; });
+  var content = list.length ? (list.join("\n") + "\n") : "";
+  var w = await sh("printf '%s' '" + content.replace(/'/g, "") + "' > " + CFG + "/unlock.list");
+  if (w.errno !== 0){ toast("写入配置失败"); btn.disabled=false; btn.textContent="应用"; return; }
+  var r = await sh("sh " + PPU + " sync");
+  btn.disabled = false; btn.textContent = "应用";
+  if (/sync ok/.test(r.stdout)){
+    toast("已应用 " + list.length + " 项");
+    await loadAll();
+  }else{
+    toast("应用失败：" + ((r.stdout||r.stderr)+"").slice(0,80), 3200);
+  }
+}
+
+async function restore(){
+  el("btn-restore").disabled = true;
+  await sh(": > " + CFG + "/unlock.list");
+  var r = await sh("sh " + PPU + " restore");
+  el("btn-restore").disabled = false;
+  if (/restored/.test(r.stdout)){
+    toast("已恢复到系统原始名单");
+    await loadAll();
+  }else{
+    toast("恢复失败：" + ((r.stdout||r.stderr)+"").slice(0,80), 3200);
+  }
+}
+
+/* ---------- 绑定 ---------- */
+el("btn-apply").addEventListener("click", apply);
+el("btn-restore").addEventListener("click", restore);
+var deb;
+el("q").addEventListener("input", function(){
+  clearTimeout(deb);
+  var v = el("q").value.trim().toLowerCase();
+  deb = setTimeout(function(){ QUERY = v; computeView(); }, 160);
+});
+el("f-blank").addEventListener("click", function(){
+  FILTER = "blank"; el("f-blank").classList.add("on"); el("f-open").classList.remove("on"); computeView();
+});
+el("f-open").addEventListener("click", function(){
+  FILTER = "open"; el("f-open").classList.add("on"); el("f-blank").classList.remove("on"); computeView();
+});
+
+loadAll();
+})();
+</script>
+</body>
+</html>
